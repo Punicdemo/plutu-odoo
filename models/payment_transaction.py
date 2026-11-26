@@ -3,6 +3,7 @@ import logging
 import re
 from odoo import _, fields, models
 from odoo.exceptions import ValidationError
+from odoo.addons.payment_plutu import const
 
 _logger = logging.getLogger(__name__)
 
@@ -57,29 +58,39 @@ class PaymentTransaction(models.Model):
         _logger.info("Payment Method Name: %s", self.payment_method_id.name)
         base_url = self.provider_id.get_base_url()
 
-        invoice = self.invoice_ids[:1]
+        method_code = self.payment_method_id.code
 
-        if invoice and invoice.partner_id:
-            raw_mobile = self.plutu_mobile_number or invoice.partner_id.phone
-        else:
-            raw_mobile = self.plutu_mobile_number or self.partner_id.phone
-
-        if not raw_mobile:
-            raise ValidationError(_("A valid mobile number is required to process this payment."))
-
-        formatted_mobile = self._format_plutu_mobile_number(raw_mobile)
+        # Plutu has no currency field: refuse a currency the service does not charge in,
+        # otherwise e.g. 10 USD would be charged as 10 LYD.
+        expected_currency = const.METHOD_CURRENCIES.get(method_code)
+        if expected_currency and self.currency_id.name != expected_currency:
+            raise ValidationError(_(
+                "%(method)s only accepts payments in %(expected)s; this payment is in %(currency)s.",
+                method=self.payment_method_id.name,
+                expected=expected_currency,
+                currency=self.currency_id.name,
+            ))
 
         payload = {
-            'amount': str(self.amount),
+            'amount': '%.2f' % self.amount,
             'invoice_no': self.reference,
             'return_url': base_url + '/payment/plutu/return',
-            'mobile_number': formatted_mobile,
             'callback_url': base_url + '/payment/plutu/webhook',
             'lang': 'en',
         }
 
+        if method_code in const.METHODS_NEEDING_MOBILE:
+            invoice = self.invoice_ids[:1]
+            if invoice and invoice.partner_id:
+                raw_mobile = self.plutu_mobile_number or invoice.partner_id.phone
+            else:
+                raw_mobile = self.plutu_mobile_number or self.partner_id.phone
+            if not raw_mobile:
+                raise ValidationError(_("A valid mobile number is required to process this payment."))
+            payload['mobile_number'] = self._format_plutu_mobile_number(raw_mobile)
+
         payment_link_data = self.provider_id._plutu_make_request(
-            f'transaction/{self.payment_method_id.code}/confirm', payload=payload
+            f'transaction/{method_code}/confirm', payload=payload
         )
         return {'api_url': payment_link_data['result']['redirect_url']}
 

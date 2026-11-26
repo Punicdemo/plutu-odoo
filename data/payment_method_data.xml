@@ -6,6 +6,7 @@
         <field name="sequence">10</field>
         <field name="provider_id" ref="payment_plutu.payment_payment_provider_plutu"/>
         <field name="image" type="bytes" file="payment_plutu/static/img/visa.png"/>
+        <field name="supported_currency_ids" eval="[Command.set([ref('base.LYD')])]"/>
     </record>
     <record id="payment_method_tlync" model="payment.method">
         <field name="name">T-Lync</field>
@@ -13,5 +14,14 @@
         <field name="sequence">20</field>
         <field name="provider_id" ref="payment_plutu.payment_payment_provider_plutu"/>
         <field name="image" type="bytes" file="payment_plutu/static/img/tlync.png"/>
+        <field name="supported_currency_ids" eval="[Command.set([ref('base.LYD')])]"/>
+    </record>
+    <record id="payment_method_mpgs" model="payment.method">
+        <field name="name">Mastercard (USD)</field>
+        <field name="code">mpgs</field>
+        <field name="sequence">30</field>
+        <field name="provider_id" ref="payment_plutu.payment_payment_provider_plutu"/>
+        <field name="image" type="bytes" file="payment_plutu/static/img/visa.png"/>
+        <field name="supported_currency_ids" eval="[Command.set([ref('base.USD')])]"/>
     </record>
 </odoo>
