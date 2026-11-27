@@ -6,6 +6,7 @@ import requests
 from werkzeug.urls import url_join
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.http import request
 from odoo.addons.payment_plutu import const
 _logger = logging.getLogger(__name__)
 
@@ -127,10 +128,26 @@ class PaymentProvider(models.Model):
         return ''
 
     @api.model
+    def _plutu_is_arabic(self, partner=None):
+        """ Language of the visitor: website cookie first (the payment RPC does not carry the
+        website language), then the customer's language, then the current user's. """
+        lang = ''
+        try:
+            if request:
+                lang = request.httprequest.cookies.get('frontend_lang') or ''
+        except RuntimeError:
+            lang = ''
+        if not lang and partner:
+            lang = partner.lang or ''
+        if not lang:
+            lang = self.env.lang or ''
+        return lang.startswith('ar')
+
+    @api.model
     def _plutu_customer_message(self, group, code=''):
         """ Customer-facing message in the visitor's language (Arabic or English). """
         en, ar = const.PLUTU_ERROR_MESSAGES.get(group, const.PLUTU_ERROR_MESSAGES['other'])
-        is_ar = (self.env.lang or '').startswith('ar')
+        is_ar = self._plutu_is_arabic()
         message = ar if is_ar else en
         if code:
             message += (' (رمز: %s)' if is_ar else ' (code: %s)') % code

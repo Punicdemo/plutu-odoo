@@ -76,7 +76,7 @@ class PaymentTransaction(models.Model):
             'invoice_no': self.reference,
             'return_url': base_url + '/payment/plutu/return',
             'callback_url': base_url + '/payment/plutu/webhook',
-            'lang': 'ar' if (self.env.lang or self.partner_id.lang or '').startswith('ar') else 'en',
+            'lang': 'ar' if self.provider_id._plutu_is_arabic(self.partner_id) else 'en',
         }
 
         if method_code in const.METHODS_NEEDING_MOBILE:
