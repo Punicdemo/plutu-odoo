@@ -94,16 +94,47 @@ class PaymentProvider(models.Model):
                 _logger.exception(
                     "Invalid API request at %s with data:\n%s", url, pprint.pformat(payload),
                 )
-                _logger.exception(response.text)
-                raise ValidationError(response.text)
+                _logger.error("Plutu error reply: %s", response.text)
+                code = self._plutu_error_code(response)
+                group = const.PLUTU_ERROR_GROUPS.get(code, 'other')
+                if group == 'setup':
+                    _logger.error("Plutu setup problem (%s): check keys, account and methods", code)
+                raise ValidationError(self._plutu_customer_message(group, code))
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
             _logger.exception("Unable to reach endpoint at %s", url)
-            raise ValidationError(
-                "Plutu: " + _("Could not establish the connection to the API.")
-            )
+            raise ValidationError(self._plutu_customer_message('connection'))
         _logger.debug("Request to Plutu API at %s succeeded", url)
         _logger.info(response.json())
         return response.json()
+
+    @api.model
+    def _plutu_error_code(self, response):
+        """ Return Plutu's error code (field `code`) from an error reply, or ''. """
+        try:
+            data = response.json()
+        except ValueError:
+            return ''
+        stack = [data]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                code = item.get('code')
+                if isinstance(code, str) and code.isupper():
+                    return code
+                stack.extend(item.values())
+            elif isinstance(item, list):
+                stack.extend(item)
+        return ''
+
+    @api.model
+    def _plutu_customer_message(self, group, code=''):
+        """ Customer-facing message in the visitor's language (Arabic or English). """
+        en, ar = const.PLUTU_ERROR_MESSAGES.get(group, const.PLUTU_ERROR_MESSAGES['other'])
+        is_ar = (self.env.lang or '').startswith('ar')
+        message = ar if is_ar else en
+        if code:
+            message += (' (رمز: %s)' if is_ar else ' (code: %s)') % code
+        return message
 
     def _product_description(self, order_ref):
         sale_order = self.env["sale.order"].search([("name", "=", order_ref)])

@@ -56,7 +56,7 @@ class PaymentTransaction(models.Model):
             return res
 
         _logger.info("Payment Method Name: %s", self.payment_method_id.name)
-        base_url = self.provider_id.get_base_url()
+        base_url = self.provider_id.get_base_url().rstrip('/')
 
         method_code = self.payment_method_id.code
 
@@ -76,7 +76,7 @@ class PaymentTransaction(models.Model):
             'invoice_no': self.reference,
             'return_url': base_url + '/payment/plutu/return',
             'callback_url': base_url + '/payment/plutu/webhook',
-            'lang': 'en',
+            'lang': 'ar' if (self.env.lang or self.partner_id.lang or '').startswith('ar') else 'en',
         }
 
         if method_code in const.METHODS_NEEDING_MOBILE:
